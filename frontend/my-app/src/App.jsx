@@ -3,15 +3,27 @@ import './App.css';
 import { fetchPolls, createPoll, voteOnPoll } from './api/polls';
 import CreatePollForm from './components/CreatePollForm';
 import PollList from './components/PollList';
+import Auth from './components/Auth';
 
 function App() {
+  const [user, setUser] = useState(null);
   const [polls, setPolls] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    loadPolls();
+    // Check if user is logged in (e.g., from localStorage)
+    const savedUser = localStorage.getItem('user');
+    if (savedUser) {
+      setUser(JSON.parse(savedUser));
+    }
   }, []);
+
+  useEffect(() => {
+    if (user) {
+      loadPolls();
+    }
+  }, [user]);
 
   async function loadPolls() {
     try {
@@ -27,9 +39,9 @@ function App() {
   }
 
   async function handleCreatePoll(formData) {
-    // formData comes from CreatePollForm and has: { question, optionsAsText[] }
     const pollToSend = {
       question: formData.question,
+      createdBy: user.username,
       options: formData.options
         .filter((opt) => opt.trim() !== '')
         .map((opt) => ({
@@ -41,8 +53,8 @@ function App() {
     try {
       setError('');
       await createPoll(pollToSend);
-      await loadPolls(); // refresh list
-      return true; // tell form it succeeded
+      await loadPolls();
+      return true;
     } catch (err) {
       setError(err.message || 'Could not create poll.');
       return false;
@@ -53,20 +65,50 @@ function App() {
     try {
       setError('');
       await voteOnPoll(pollId, optionIndex);
-      await loadPolls(); // refresh counts
+      await loadPolls();
     } catch (err) {
       setError(err.message || 'Could not submit vote.');
     }
   }
 
+  function handleAuthSuccess(loggedInUser) {
+    setUser(loggedInUser);
+    localStorage.setItem('user', JSON.stringify(loggedInUser));
+  }
+
+  function handleLogout() {
+    setUser(null);
+    localStorage.removeItem('user');
+  }
+
+  if (!user) {
+    return (
+      <div className="app">
+        <header className="app-header">
+          <h1>Voting App</h1>
+        </header>
+        <main className="app-main">
+          <Auth onAuthSuccess={handleAuthSuccess} />
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="app">
       <header className="app-header">
-        <h1>Create Poll</h1>
+        <div className="header-content">
+          <h1>Voting App</h1>
+          <div className="user-info">
+            <span>Welcome, <strong>{user.username}</strong></span>
+            <button className="link-btn logout-btn" onClick={handleLogout}>Logout</button>
+          </div>
+        </div>
       </header>
 
       <main className="app-main">
         <section className="create-poll-section">
+          <h2>Create a New Poll</h2>
           <CreatePollForm onCreatePoll={handleCreatePoll} />
         </section>
 

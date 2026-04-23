@@ -16,6 +16,7 @@ public class Poll {
     @GeneratedValue(strategy = GenerationType.AUTO)
     private Long id;
     private String question;
+    private String createdBy;
 
     @ElementCollection
     private List<OptionVote> options;
